@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Trackmania 3D - three.js</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        html, body {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #1a1a1a;
+            font-family: 'Arial', sans-serif;
+        }
+        
+        #renderCanvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+            touch-action: none;
+        }
+        
+        #hud {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            color: #00FF00;
+            font-size: 16px;
+            z-index: 10;
+            background: rgba(0, 0, 0, 0.8);
+            padding: 15px 20px;
+            border-radius: 5px;
+            font-family: 'Courier New', monospace;
+            border: 2px solid #00FF00;
+            min-width: 250px;
+            display: none;
+        }
+        
+        #hud div {
+            margin: 8px 0;
+            font-weight: bold;
+        }
+        
+        #hudRight {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            color: #FFD700;
+            font-size: 16px;
+            z-index: 10;
+            background: rgba(0, 0, 0, 0.8);
+            padding: 15px 20px;
+            border-radius: 5px;
+            font-family: 'Courier New', monospace;
+            border: 2px solid #FFD700;
+            display: none;
+        }
+        
+        #hudCenter {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: #00FF00;
+            font-size: 52px;
+            z-index: 100;
+            text-align: center;
+            display: none;
+            background: rgba(0, 0, 0, 0.95);
+            padding: 50px;
+            border-radius: 10px;
+            white-space: pre-line;
+            font-weight: bold;
+            border: 3px solid #00FF00;
+            box-shadow: 0 0 20px rgba(0, 255, 0, 0.5);
+            font-family: 'Courier New', monospace;
+        }
+        
+        #menu {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: #00FF00;
+            font-size: 28px;
+            z-index: 100;
+            text-align: center;
+            background: rgba(0, 0, 0, 0.98);
+            padding: 60px 50px;
+            border-radius: 10px;
+            display: block;
+            min-width: 600px;
+            border: 3px solid #00FF00;
+            box-shadow: 0 0 30px rgba(0, 255, 0, 0.3);
+            font-family: 'Courier New', monospace;
+        }
+        
+        #menu h1 {
+            margin-bottom: 50px;
+            color: #FFD700;
+            font-size: 56px;
+            text-shadow: 0 0 10px #FFD700;
+            font-weight: bold;
+        }
+        
+        #menu .subtitle {
+            margin: 30px 0;
+            font-size: 20px;
+            color: #AAA;
+        }
+        
+        #menu button {
+            margin: 15px;
+            padding: 18px 40px;
+            font-size: 20px;
+            background: #005700;
+            color: #00FF00;
+            border: 2px solid #00FF00;
+            border-radius: 5px;
+            cursor: pointer;
+            min-width: 300px;
+            transition: all 0.3s;
+            font-family: 'Courier New', monospace;
+            font-weight: bold;
+            text-transform: uppercase;
+        }
+        
+        #menu button:hover {
+            background: #008000;
+            box-shadow: 0 0 20px rgba(0, 255, 0, 0.5);
+            transform: scale(1.05);
+        }
+        
+        #menu button:active {
+            transform: scale(0.98);
+        }
+        
+        #menu .controls {
+            margin-top: 40px;
+            font-size: 16px;
+            color: #999;
+            border-top: 1px solid #444;
+            padding-top: 20px;
+        }
+        
+        .error-message {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(255, 0, 0, 0.9);
+            color: white;
+            padding: 30px;
+            border-radius: 10px;
+            font-size: 20px;
+            z-index: 1000;
+            text-align: center;
+            border: 2px solid red;
+        }
+    </style>
+</head>
+<body>
+    <canvas id="renderCanvas"></canvas>
+    
+    <div id="hud">
+        <div>⏱️ TIME: <span id="timeDisplay">00:00.00</span></div>
+        <div>🚗 SPEED: <span id="speedDisplay">0</span> km/h</div>
+        <div>🏁 CIRCUIT: <span id="circuitDisplay">-/-</span></div>
+    </div>
+    
+    <div id="hudRight">
+        <div>🏆 BEST: <span id="bestTimeDisplay">--:--</span></div>
+    </div>
+    
+    <div id="hudCenter"></div>
+    
+    <div id="menu">
+        <h1>🏎️ TRACKMANIA 3D 🏎️</h1>
+        <div class="subtitle">SELECT YOUR CIRCUIT</div>
+        <button onclick="selectCircuit(1)">🏁 CIRCUIT 1 - LINEAR</button>
+        <button onclick="selectCircuit(2)">🌀 CIRCUIT 2 - ZIGZAG</button>
+        <button onclick="selectCircuit(3)">∞ CIRCUIT 3 - FIGURE-8</button>
+        <div class="controls">
+            ⌨️ CONTROLS (AZERTY):<br>
+            Z/Q/S/D - Move | SPACE - Jump | SHIFT - Drift<br><br>
+            1/2/3 - Select Circuit | R - Restart | ESC - Menu
+        </div>
+    </div>
+    <!-- Three.js Library CDN -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    
+    <!-- Game Module Scripts -->
+    <script src="src/scene.js"></script>
+    <script src="src/player.js"></script>
+    <script src="src/track.js"></script>
+    <script src="src/input.js"></script>
+    <script src="src/physics.js"></script>
+    <script src="src/ui.js"></script>
+    <script src="src/game.js"></script>
+
+    <script>
+        // ========== THREE.JS INITIALIZATION ==========
+        let threeErrors = [];
+        
+        function handleThreeError(source) {
+            console.error(`🔴 Failed to load three.js from ${source}`);
+            threeErrors.push(source);
+        }
+        
+        // ========== SCRIPT LOAD VERIFICATION ==========
+        console.log('📄 Scripts loading started...');
+        
+        // Check each class after a delay
+        setTimeout(() => {
+            console.log('🔍 Checking loaded classes (500ms):');
+            console.log('   THREE:', typeof THREE);
+            console.log('   Scene3D:', typeof window.Scene3D);
+            console.log('   Track3D:', typeof window.Track3D);
+            console.log('   Player3D:', typeof window.Player3D);
+            console.log('   Input3D:', typeof window.Input3D);
+            console.log('   Physics:', typeof window.Physics);
+            console.log('   UI3D:', typeof window.UI3D);
+            console.log('   Game3D:', typeof window.Game3D);
+        }, 500);
+        
+        // Add error listener for scripts
+        window.addEventListener('error', (e) => {
+            if (e.filename && e.filename.includes('three')) {
+                console.error('🔴 Script Runtime Error:', e.message);
+                console.error('   File:', e.filename);
+                console.error('   Line:', e.lineno);
+            }
+        });
+        
+        // ========== WAITFOR THREE.JS TO LOAD ==========
+        let threeWaitCount = 0;
+        const MAX_THREE_WAITS = 50; // Max 10 seconds (50 * 200ms)
+        
+        function waitForThree() {
+            threeWaitCount++;
+            console.log(`🔍 waitForThree() called (attempt ${threeWaitCount}/${MAX_THREE_WAITS})`);
+            
+            if (threeWaitCount > MAX_THREE_WAITS) {
+                console.error('❌ TIMEOUT: three.js took too long to load!');
+                console.error('Attempting to proceed anyway...');
+                initGame();
+                return;
+            }
+            
+            if (typeof THREE === 'undefined') {
+                console.log('   ⏳ three.js not ready, waiting 200ms...');
+                setTimeout(waitForThree, 200);
+                return;
+            }
+            console.log('✅ three.js loaded!');
+            console.log('⏳ Waiting extra time for all scripts...');
+            // Wait longer to ensure all src scripts are loaded
+            setTimeout(() => {
+                console.log('📍 Calling initGame after 1 second delay...');
+                initGame();
+            }, 1000);
+        }
+
+        // ========== GLOBAL GAME INSTANCE ==========
+        let gameInstance = null;
+        const gameConfig = {
+            currentCircuit: 1
+        };
+
+        // ========== INITIALIZATION ==========
+        let initAttempts = 0;
+        const MAX_INIT_ATTEMPTS = 30; // Max 15 seconds (30 * 500ms)
+        
+        function initGame() {
+            initAttempts++;
+            console.log(`🎮 === INIT GAME STARTED (attempt ${initAttempts}/${MAX_INIT_ATTEMPTS}) ===`);
+            try {
+                console.log('1️⃣ Checking THREE...');
+                if (typeof THREE === 'undefined') {
+                    console.error('   ❌ three.js still not loaded!');
+                    if (initAttempts > MAX_INIT_ATTEMPTS) {
+                        console.error('   ❌ TIMEOUT: Giving up on three.js');
+                        console.error('   Trying to continue anyway...');
+                    } else {
+                        console.log('   ⏳ Waiting 500ms more...');
+                        setTimeout(initGame, 500);
+                        return;
+                    }
+                } else {
+                    console.log('   ✅ THREE ready');
+                }
+                
+                console.log('2️⃣ Checking THREE.WebGLRenderer...');
+                if (typeof THREE !== 'undefined' && typeof THREE.WebGLRenderer === 'undefined') {
+                    console.error('   ❌ THREE.WebGLRenderer not available!');
+                    if (initAttempts <= MAX_INIT_ATTEMPTS) {
+                        console.log('   ⏳ Waiting 500ms more...');
+                        setTimeout(initGame, 500);
+                        return;
+                    }
+                } else {
+                    console.log('   ✅ THREE.WebGLRenderer ready');
+                }
+                
+                console.log('3️⃣ Checking all required classes...');
+                const requiredClasses = {
+                    'Scene3D': window.Scene3D,
+                    'Track3D': window.Track3D,
+                    'Player3D': window.Player3D,
+                    'Input3D': window.Input3D,
+                    'Physics': window.Physics,
+                    'UI3D': window.UI3D,
+                    'Game3D': window.Game3D
+                };
+                
+                let allReady = true;
+                for (const [name, classRef] of Object.entries(requiredClasses)) {
+                    const status = typeof classRef !== 'undefined' ? '✅' : '❌';
+                    console.log(`   ${status} ${name}: ${typeof classRef}`);
+                    if (typeof classRef === 'undefined') {
+                        allReady = false;
+                    }
+                }
+                
+                if (!allReady) {
+                    console.warn('⚠️ Some classes not loaded yet');
+                    if (initAttempts <= MAX_INIT_ATTEMPTS) {
+                        console.log('   ⏳ Waiting 500ms more...');
+                        setTimeout(initGame, 500);
+                        return;
+                    } else {
+                        console.error('   ❌ TIMEOUT: Classes never fully loaded');
+                    }
+                }
+                
+                console.log('4️⃣ Getting canvas...');
+                const canvas = document.getElementById('renderCanvas');
+                if (!canvas) {
+                    console.error('   ❌ Canvas not found');
+                    return;
+                }
+                console.log('   ✅ Canvas found');
+                
+                if (typeof THREE === 'undefined') {
+                    console.error('❌ Cannot create Game3D without three.js');
+                    return;
+                }
+                
+                console.log('5️⃣ Creating Game3D instance...');
+                gameInstance = new window.Game3D(canvas);
+                console.log('   ✅ Game3D instance created');
+                
+                console.log('6️⃣ Starting game instance...');
+                gameInstance.start();
+                console.log('   ✅ Game instance started');
+                
+                console.log('✅✅✅ === INIT GAME COMPLETE === ✅✅✅');
+                console.log('gameInstance is now:', gameInstance);
+                
+            } catch (error) {
+                console.error('❌ === FATAL ERROR IN INIT GAME ===');
+                console.error('Error:', error);
+                console.error('Message:', error.message);
+                console.error('Stack:', error.stack);
+                console.error('gameInstance state:', gameInstance);
+            }
+        }
+
+        // ========== MENU HANDLERS ==========
+        function selectCircuit(circuitNum) {
+            console.log('🎯 selectCircuit called with:', circuitNum);
+            console.log('   gameInstance exist?:', !!gameInstance);
+            console.log('   gameInstance:', gameInstance);
+            
+            gameConfig.currentCircuit = circuitNum;
+            console.log('   ✅ Circuit config updated');
+            
+            // Try to update game instance
+            if (gameInstance) {
+                console.log('   ✅ Updating gameInstance circuit');
+                gameInstance.selectedCircuit = circuitNum;
+            } else {
+                console.warn('   ⚠️ gameInstance not ready, will use config');
+            }
+            
+            startGame();
+        }
+        
+        function startGame() {
+            console.log('🚗 startGame() called');
+            console.log('   Circuit:', gameConfig.currentCircuit);
+            console.log('   gameInstance ready?:', !!gameInstance);
+            
+            try {
+                console.log('   📍 Hiding menu, showing HUD...');
+                document.getElementById('menu').style.display = 'none';
+                document.getElementById('hudCenter').style.display = 'none';
+                document.getElementById('hud').style.display = 'block';
+                document.getElementById('hudRight').style.display = 'block';
+                console.log('   ✅ UI elements updated');
+                
+                if (!gameInstance) {
+                    console.warn('   ⚠️ gameInstance still not ready');
+                    console.log('   Waiting for gameInstance...');
+                    setTimeout(startGame, 500);
+                    return;
+                }
+                
+                console.log('   📍 Setting game state...');
+                gameInstance.running = true;
+                gameInstance.gameState = 'playing';
+                gameInstance.isFinished = false;
+                gameInstance.lastTime = Date.now();
+                
+                console.log('   ✅ Game started successfully');
+            } catch (error) {
+                console.error('   ❌ Error in startGame:', error);
+                console.error('   Stack:', error.stack);
+            }
+        }
+        
+        function restartGame() {
+            console.log('🔄 Restarting game...');
+            if (!gameInstance) return;
+            gameInstance.isFinished = false;
+            gameInstance.running = true;
+            gameInstance.lastTime = Date.now();
+            document.getElementById('hudCenter').style.display = 'none';
+        }
+        
+        function goToMenu() {
+            console.log('📋 Going to menu...');
+            if (!gameInstance) return;
+            gameInstance.gameState = 'menu';
+            gameInstance.running = false;
+            document.getElementById('menu').style.display = 'block';
+            document.getElementById('hud').style.display = 'none';
+            document.getElementById('hudCenter').style.display = 'none';
+        }
+
+        function showError(message) {
+            console.error('🔴 Error:', message);
+            const errorDiv = document.createElement('div');
+            errorDiv.className = 'error-message';
+            errorDiv.textContent = message;
+            document.body.appendChild(errorDiv);
+        }
+
+        // ========== PAGE LOAD ==========
+        console.log('📄 Page loading...');
+        
+        // Ensure menu is visible at start
+        document.addEventListener('DOMContentLoaded', () => {
+            console.log('📄 DOM Content Loaded');
+            document.getElementById('menu').style.display = 'block';
+            document.getElementById('hud').style.display = 'none';
+            console.log('📄 DOM Content Loaded - calling waitForThree()');
+            waitForThree();
+        });
+        
+        // Also try to initialize immediately after a delay
+        setTimeout(() => {
+            console.log('⏰ Timeout check: gameInstance =', gameInstance);
+            if (!gameInstance) {
+                console.log('📍 gameInstance still null, triggering initGame()');
+                initGame();
+            }
+        }, 2000);
+        
+        // Keyboard shortcuts
+        window.addEventListener('keydown', (e) => {
+            if (e.key.toUpperCase() === 'R') {
+                if (gameInstance && gameInstance.isFinished) {
+                    restartGame();
+                }
+            }
+            if (e.key === 'Escape') {
+                goToMenu();
+            }
+        });
+    </script>
+</body>
+</html>
